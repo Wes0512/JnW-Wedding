@@ -66,13 +66,13 @@ body {
 }
 .nav-btn {
   flex: 1; padding: 10px 0 5px;
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  font-size: 9px; color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  font-size: 10.5px; color: var(--muted);
   background: none; border: none; cursor: pointer;
   font-family: inherit; transition: color .15s;
 }
 .nav-btn.active { color: var(--teal); }
-.nav-icon { font-size: 18px; line-height: 1; }
+.nav-icon { font-size: 19px; line-height: 1; }
 .screen { display: none; padding: 16px; }
 .screen.active { display: block; }
 
@@ -448,7 +448,12 @@ body {
 
   <!-- INFLOW -->
   <div id="screen-inflow" class="screen">
-    <div class="page-header"><div><div class="page-title">入金分配</div><div class="page-sub">新收入 · 智能分配建议</div></div></div>
+    <div class="page-header">
+      <div style="display:flex;align-items:center;gap:8px">
+        <button id="inflow-back-btn" style="font-size:20px;background:none;border:none;cursor:pointer;color:var(--text);padding:4px">&#8592;</button>
+        <div><div class="page-title">入金分配</div><div class="page-sub">新收入 · 智能分配建议</div></div>
+      </div>
+    </div>
     <div id="optimal-allocation-section"></div>
     <div class="seg-ctrl" id="inflow-mode-ctrl">
       <button class="seg-btn active" data-mode="salary">💼 月薪</button>
@@ -581,24 +586,33 @@ body {
   <!-- ANALYSIS -->
   <div id="screen-analysis" class="screen">
     <div class="page-header"><div><div class="page-title">分析</div><div class="page-sub">EAR 趋势 · 决策建议</div></div></div>
+
+    <!-- 核心洞察：每次打开分析页第一眼就该看到的内容 -->
     <div class="stat-grid" id="stat-grid"></div>
     <div class="card"><div class="card-label">平台 EAR 趋势</div><div id="ear-trend"></div></div>
-    <div class="card"><div class="card-label">Trailing 实际收益</div><div class="stat-grid" id="trailing-stats" style="margin-bottom:0"></div></div>
     <div id="actual-vs-expected-section"></div>
-    <div id="interest-cumulative-section"></div>
-    <div id="promo-roi-section"></div>
     <div class="card"><div class="card-label">决策建议</div><div id="decision-advice"></div></div>
+    <div id="interest-cumulative-section"></div>
     <div id="wedding-forecast-section"></div>
-    <div id="savings-history-section"></div>
-    <div class="card">
-      <div class="card-label">婚礼基金模拟</div>
-      <div class="inp-group" style="margin-top:6px"><div class="inp-label">我的目标 (RM)</div><div class="inp-prefix"><input class="inp sm" type="number" id="sim-mygoal" inputmode="decimal"></div></div>
-      <div class="inp-group"><div class="inp-label">每月储蓄 (RM)</div><div class="inp-prefix"><input class="inp sm" type="number" id="sim-topup" inputmode="decimal"></div></div>
-      <div id="sim-result" style="background:var(--teal-light);border-radius:var(--radius-sm);padding:13px;font-size:13px;color:var(--teal);line-height:1.65;border:1px solid rgba(15,110,86,.15)">输入目标查看预测</div>
+
+    <!-- 查详情：参考/审核性内容，默认收起，需要时才点开 -->
+    <button id="analysis-details-toggle" style="width:100%;background:none;border:none;border-top:1px solid var(--border);padding:14px 0;margin-top:8px;color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.04em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">
+      更多详情与记录 <span id="analysis-details-arrow">▸</span>
+    </button>
+    <div id="analysis-details-body" style="display:none">
+      <div class="card"><div class="card-label">Trailing 实际收益</div><div class="stat-grid" id="trailing-stats" style="margin-bottom:0"></div></div>
+      <div id="promo-roi-section"></div>
+      <div id="savings-history-section"></div>
+      <div class="card">
+        <div class="card-label">婚礼基金模拟</div>
+        <div class="inp-group" style="margin-top:6px"><div class="inp-label">我的目标 (RM)</div><div class="inp-prefix"><input class="inp sm" type="number" id="sim-mygoal" inputmode="decimal"></div></div>
+        <div class="inp-group"><div class="inp-label">每月储蓄 (RM)</div><div class="inp-prefix"><input class="inp sm" type="number" id="sim-topup" inputmode="decimal"></div></div>
+        <div id="sim-result" style="background:var(--teal-light);border-radius:var(--radius-sm);padding:13px;font-size:13px;color:var(--teal);line-height:1.65;border:1px solid rgba(15,110,86,.15)">输入目标查看预测</div>
+      </div>
+      <div id="daily-interest-section"></div>
+      <div id="rebalance-section"></div>
+      <div id="monthly-report-section"></div>
     </div>
-    <div id="daily-interest-section"></div>
-    <div id="rebalance-section"></div>
-    <div id="monthly-report-section"></div>
   </div>
 
   <!-- SETTINGS -->
@@ -618,6 +632,7 @@ body {
     <div class="sec-label" style="margin-top:0">平台管理</div>
     <div id="plat-manage-list"></div>
     <button class="btn btn-primary" id="add-plat-btn" style="margin-bottom:16px">+ 添加新平台</button>
+    <button class="btn btn-ghost" id="open-inflow-btn" style="margin-bottom:16px">&#128184; 入金分配模拟器</button>
     <div class="card">
       <div class="card-label">婚礼基金目标</div>
       <div class="set-row"><label>联合总目标</label><div class="rm-prefix"><input class="mini-inp wide" type="number" id="set-joint-goal"></div></div>
@@ -719,7 +734,6 @@ body {
 <nav class="bottom-nav" id="bottom-nav" style="display:none">
   <button class="nav-btn active" data-screen="home">    <span class="nav-icon">&#127968;</span>主页</button>
   <button class="nav-btn"        data-screen="log">     <span class="nav-icon">&#9999;&#65039;</span>记录</button>
-  <button class="nav-btn"        data-screen="inflow">  <span class="nav-icon">&#128184;</span>入金</button>
   <button class="nav-btn"        data-screen="expenses"><span class="nav-icon">&#128176;</span>开销</button>
   <button class="nav-btn"        data-screen="analysis"><span class="nav-icon">&#128202;</span>分析</button>
   <button class="nav-btn"        data-screen="settings"><span class="nav-icon">&#9881;&#65039;</span>设置</button>
@@ -1248,14 +1262,24 @@ const getTodayEntries = () =>
 
 // ── TRAILING EAR (from actual autoInt) ───────────────────────────────────
 const trailingEAR = (pid, days) => {
-  const cutoff = new Date(); cutoff.setDate(cutoff.getDate()-days);
-  const allRel = state.entries.filter(e=>e.pid===pid&&new Date(e.date)>=cutoff).sort((a,b)=>a.date.localeCompare(b.date));
+  const pidEntries = state.entries.filter(e => e.pid === pid);
+  if (!pidEntries.length) return null;
+  // 锚点改成「该平台最后一次记录的日期」，而不是今天——
+  // 这样即使好几天没打开App记录，之前算好的实际EAR也不会突然消失，
+  // 只要平台本身有历史数据可用就能算。
+  const lastDate = pidEntries.reduce((max, e) => e.date > max ? e.date : max, pidEntries[0].date);
+  const cutoff = new Date(lastDate); cutoff.setDate(cutoff.getDate()-days);
+  const allRel = pidEntries.filter(e => new Date(e.date) >= cutoff && e.date <= lastDate).sort((a,b)=>a.date.localeCompare(b.date));
   if (allRel.length<2) return null;
   const ti=allRel.reduce((s,e)=>s+(e.autoInt||0),0);
   if (ti<=0) return null;
   const ab=allRel.reduce((s,e)=>s+e.bal,0)/allRel.length;
   // 固定用查询天数(days)当分母，而非记录跨度 —— 避免漏记天数导致年化率虚高
-  return ab>0?(ti/ab)*(365/days)*100:null;
+  // 用真正的APY复利公式（美国 Truth in Savings Act 规定的标准算法）：
+  // APY = [(1 + 利息/平均余额)^(365/天数) − 1] × 100，而不是简单线性放大
+  if (ab<=0) return null;
+  const periodicReturn = ti/ab;
+  return (Math.pow(1+periodicReturn, 365/days) - 1) * 100;
 };
 
 // ── TRAILING INTEREST TOTAL ───────────────────────────────────────────────
@@ -1272,6 +1296,33 @@ const monthlyInterest = (monthStr) =>
   state.entries
     .filter(e => e.date.startsWith(monthStr) && (e.autoInt || 0) > 0)
     .reduce((s, e) => s + (e.autoInt || 0), 0);
+
+// ── GOAL PROJECTION (shared ETA calculator) ───────────────────────────────
+// 主页「我的进度」、设置页「模拟器」、分析页「婚礼基金预测」原本各自用
+// 不同公式算「还要多久达标」，数字会互相对不上。统一用这一个函数，
+// 用跟预测图一样的逐月复利模拟（最准确），其他两处改成调用它。
+const projectGoalETA = (currentTotal, mySpent, goal, monthlyTopup, annualEARPct) => {
+  const gap = Math.max(0, goal - currentTotal - mySpent);
+  const points = [];
+  let bal = currentTotal;
+  for (let m = 0; m <= 600; m++) { // 最多模拟50年，避免利率为0时死循环
+    points.push({ m, bal });
+    if (bal + mySpent >= goal) break;
+    bal = bal * (1 + annualEARPct/100/12) + monthlyTopup;
+  }
+  const reachPoint = points.find(p => p.bal + mySpent >= goal);
+  const months = gap <= 0 ? 0 : (reachPoint ? reachPoint.m : null);
+  const years  = months != null ? Math.floor(months/12) : null;
+  const remMo  = months != null ? months % 12 : null;
+
+  let etaLabel;
+  if (gap <= 0)            etaLabel = '已达标 🎉';
+  else if (months == null) etaLabel = '超过50年';
+  else if (months < 12)    etaLabel = `${months} 个月`;
+  else                      etaLabel = `${years} 年${remMo ? remMo + '个月' : ''}`;
+
+  return { gap, months, etaLabel, points };
+};
 
 // ── ALL CATEGORIES (default + custom) ────────────────────────────────────
 const getAllCats = () => {
@@ -1378,6 +1429,34 @@ const onDataUpdate = (source) => {
   renderHome();
   // Also re-render the active screen if it depends on the updated data
   if (_activeScreen !== 'home') onRefresh();
+  // One-time "open app" reminder check (see _checkRecordingGapOnOpen below)
+  _checkRecordingGapOnOpen();
+};
+
+// ── OPEN-APP RECORDING REMINDER ───────────────────────────────────────────
+// 现在的「开启通知」功能(setTimeout + Notification)在PWA关闭或切到背景后
+// 就会失效，等于形同虚设。这里改成更可靠的做法：每次打开App、数据加载完成
+// 后主动检查一次——如果已经好几天没记录，立刻跳一个醒目提示，而不是被动
+// 等用户自己点进主页看那个小banner。同一次打开只提醒一次，避免每次数据
+// 更新都重复跳出来。
+let _gapCheckedThisSession = false;
+const _checkRecordingGapOnOpen = () => {
+  if (_gapCheckedThisSession) return;
+  if (!state.platforms.length || !state.entries.length) return;
+  _gapCheckedThisSession = true;
+
+  const todayEntries = getTodayEntries();
+  if (todayEntries.length > 0) return; // 今天已经记录过，不用提醒
+
+  // 找出「最后一次有任何记录」的日期，算出空档了几天
+  const lastDate = state.entries.reduce((max, e) => e.date > max ? e.date : max, state.entries[0].date);
+  const gapDays = Math.round((new Date(todayStr()) - new Date(lastDate)) / 86400000);
+
+  if (gapDays >= 2) {
+    showToast(`📝 已经 ${gapDays} 天没记录余额了，去记录一下吧`);
+  } else {
+    showToast('📝 今天还没记录余额哦');
+  }
 };
 
 
@@ -1966,19 +2045,12 @@ const _renderWeddingForecast = () => {
   const total    = totalBal();
   const mySpent  = totalSpentBy('me');
   const ear      = blendedEAR();
-  const gap      = Math.max(0, myGoal - total - mySpent);
   const mthInt   = total * ear / 100 / 12;
 
-  const points = [];
-  let bal = total;
-  for (let m = 0; m <= 60; m++) {
-    points.push({ m, bal: Math.round(bal) });
-    if (bal + mySpent >= myGoal) break;
-    bal = bal * (1 + ear/100/12) + topup;
-  }
-
-  const reachMonth = points.find(p => p.bal + mySpent >= myGoal);
-  const months     = reachMonth ? reachMonth.m : null;
+  // 统一用 projectGoalETA()，跟主页、设置页模拟器用同一套公式算，
+  // 图表直接沿用它算出来的逐月余额点，不用自己再模拟一次。
+  const { gap, months, etaLabel: etaStr, points: rawPoints } = projectGoalETA(total, mySpent, myGoal, topup, ear);
+  const points = rawPoints.slice(0, 61).map(p => ({ m: p.m, bal: Math.round(p.bal) })); // 图表最多显示60个月
 
   const maxBal  = Math.max(myGoal * 1.05, points[points.length-1].bal);
   const chartW  = 280;
@@ -1990,10 +2062,6 @@ const _renderWeddingForecast = () => {
   }).join(' ');
 
   const goalY = chartH - Math.round(myGoal / maxBal * chartH);
-
-  const etaStr = months == null ? '超过5年'
-    : months < 12 ? `${months} 个月`
-    : `${Math.floor(months/12)} 年 ${months%12 ? months%12+'个月' : ''}`;
 
   const wDateEta = wDate ? (() => {
     const wd = new Date(wDate);
@@ -2051,25 +2119,16 @@ const _renderSavingsHistory = () => {
     const mEntries = state.entries.filter(e => e.date.startsWith(mk));
     if (!mEntries.length && m > 0) continue;
 
-    const pids     = [...new Set(state.entries.map(e => e.pid))];
-    const endBal   = pids.reduce((s, pid) => {
-      const pe = mEntries.filter(e => e.pid === pid).sort((a,b) => a.date.localeCompare(b.date));
-      return s + (pe.length ? pe[pe.length-1].bal : 0);
-    }, 0);
-    const prevD    = new Date(d.getFullYear(), d.getMonth()-1, 1);
-    const prevMk   = `${prevD.getFullYear()}-${String(prevD.getMonth()+1).padStart(2,'0')}`;
-    const prevEntries = state.entries.filter(e => e.date.startsWith(prevMk));
-    const startBal = pids.reduce((s, pid) => {
-      const pe = prevEntries.filter(e => e.pid === pid).sort((a,b) => a.date.localeCompare(b.date));
-      return s + (pe.length ? pe[pe.length-1].bal : 0);
-    }, 0);
-
-    const saved  = Math.max(0, endBal - startBal);
+    // 本月储蓄 = 这个月所有「入金」动作加总（不看出金，也不看净值变化）
+    // 出金是花钱/开销，不代表你没有存到钱，所以不该抵销入金金额
+    const saved = mEntries
+      .filter(e => e.flowDir === 'in' && (e.flow || 0) > 0)
+      .reduce((s, e) => s + (e.flow || 0), 0);
     const pct    = topup > 0 ? Math.min(100, saved / topup * 100) : 0;
     const met    = saved >= topup * 0.9;
     const mint   = monthlyInterest(mk);
 
-    months.push({ mk, lbl, saved, pct, met, mint, endBal });
+    months.push({ mk, lbl, saved, pct, met, mint });
   }
 
   if (!months.length) {
@@ -2296,9 +2355,11 @@ const renderHome = () => {
   _renderPromoAlerts();
   _renderYieldAlerts();
 
-  // Batch 3: make platform status + budget progress cards collapsible
+  // 平台状态/预算进度可折叠。平台状态默认收起——这个不是每天都要看的信息，
+  // 收起来能让主页滑动距离短一些；预算进度保持默认展开，因为跟"真实婚礼进度"
+  // 是同一类核心信息。
   const platCard = document.getElementById('platform-overview')?.closest('.card');
-  if (platCard) _makeCardCollapsible(platCard, 'home-platform-status', true);
+  if (platCard) _makeCardCollapsible(platCard, 'home-platform-status', false);
   const budgetCard = document.getElementById('home-budget-card');
   if (budgetCard && budgetCard.style.display !== 'none') _makeCardCollapsible(budgetCard, 'home-budget-progress', true);
 };
@@ -2349,16 +2410,8 @@ const _renderMyProgress = () => {
   const truePct   = Math.min(100, myGoal > 0 ? trueTotal / myGoal * 100 : 0);
   const savPct    = Math.min(100, myGoal > 0 ? total / myGoal * 100 : 0);
   const sptPct    = Math.max(0, Math.min(truePct - savPct, 100 - savPct));
-  const gap       = Math.max(0, myGoal - trueTotal);
-  const mInt      = total * ear / 100 / 12;
-  const months    = Math.ceil(gap / Math.max(topup + mInt, 1));
-  const eta       = gap <= 0
-    ? '已达标 🎉'
-    : months < 300
-      ? (months < 12
-          ? months + '个月'
-          : Math.floor(months / 12) + '年' + (months % 12 ? months % 12 + '月' : ''))
-      : '—';
+  // 统一用 projectGoalETA()，跟设置页模拟器、分析页预测图用同一套公式算
+  const { gap, etaLabel: eta } = projectGoalETA(total, mySpent, myGoal, topup, ear);
 
   _set('h-my-goal',  fmtRM(myGoal));
   _set('h-true-pct', truePct.toFixed(1) + '%');
@@ -2589,8 +2642,13 @@ let _flowDir  = 'in'; // 'in' | 'out'
 
 // ── MAIN RENDER ───────────────────────────────────────────────────────────
 const renderLog = () => {
-  // Guard: if selIdx out of range, reset
-  if (_selIdx >= state.platforms.length) _selIdx = 0;
+  // Guard: if selIdx out of range or points at an archived platform, jump to
+  // the first non-archived one (falls back to index 0 if everything's archived).
+  const cur = state.platforms[_selIdx];
+  if (_selIdx >= state.platforms.length || !cur || cur.archived) {
+    const firstActive = state.platforms.findIndex(p => !p.archived);
+    _selIdx = firstActive >= 0 ? firstActive : 0;
+  }
 
   _renderGrid();
   _renderForm();
@@ -2608,7 +2666,19 @@ const _renderGrid = () => {
     return;
   }
 
-  el.innerHTML = state.platforms.map((p, i) => {
+  // 归档的平台（长期0余额）不出现在每日记录格子里，减少每天要划掉的卡片数量。
+  // 注意：data-idx 仍然用 state.platforms 里的真实位置，不是过滤后数组的位置，
+  // 这样 _selIdx（指向 state.platforms）才不会跟画面上的卡片错位。
+  const visible = state.platforms
+    .map((p, i) => ({ p, i }))
+    .filter(({ p }) => !p.archived);
+
+  if (!visible.length) {
+    el.innerHTML = '<div class="empty-state" style="grid-column:1/-1">所有平台都已归档 — 去设置恢复</div>';
+    return;
+  }
+
+  el.innerHTML = visible.map(({ p, i }) => {
     const bal    = getLatestBal(p.id);
     const isDone = done.includes(p.id);
     return `<div class="log-card${i === _selIdx ? ' selected' : ''}" data-idx="${i}">
@@ -3512,29 +3582,24 @@ const _calcSim = () => {
   const total   = totalBal();
   const ear     = blendedEAR();
   const mySpent = totalSpentBy('me');
-  const gap     = Math.max(0, myGoal - total - mySpent);
-  const mthlyInt = total * ear / 100 / 12;
-  const mthlyTot = topup + mthlyInt;
-  const months  = mthlyTot > 0 ? Math.ceil(gap / mthlyTot) : 999;
   const pct     = Math.min(100, myGoal > 0 ? (total + mySpent) / myGoal * 100 : 0);
-  const yr      = Math.floor(months / 12);
-  const mo      = months % 12;
 
-  if (months >= 999) {
+  if (!myGoal) {
     el.textContent = '请输入你的目标金额';
     return;
   }
 
-  const timeStr = gap <= 0
-    ? '已达标 💍'
-    : (yr > 0 ? yr + '年' : '') + (mo > 0 ? mo + '个月' : '');
+  // 统一用 projectGoalETA()，跟主页、分析页预测图用同一套公式算
+  const { gap, etaLabel } = projectGoalETA(total, mySpent, myGoal, topup, ear);
+  const mthlyInt = total * ear / 100 / 12;
+  const mthlyTot = topup + mthlyInt;
 
   el.innerHTML = `
     <strong>真实进度：${pct.toFixed(1)}%</strong>
     (储蓄 ${fmtRM(total)} + 已付 ${fmtRM(mySpent)} = ${fmtRM(total + mySpent)} / ${fmtRM(myGoal)})<br>
     还差 <strong>${fmtRM(gap)}</strong><br>
     每月储蓄 ${fmtRM(topup)} + 利息 ${fmtRM(mthlyInt, 0)} = <strong>${fmtRM(mthlyTot, 0)}/月</strong><br>
-    预计 <strong>${timeStr}</strong> 达标`;
+    预计 <strong>${etaLabel}</strong> 达标`;
 };
 
 // ── MONTHLY REPORT ────────────────────────────────────────────────────────
@@ -3555,17 +3620,32 @@ const _renderMonthlyReport = () => {
     if (!monthEntries.length && m > 0) continue;
     hasData = true;
 
+    // 月末/月初余额改成「全平台总和」（跟月储蓄达成率用同一套算法 balAsOf），
+    // 不能只看某一笔随便记录的bal——那只是单一平台的余额，不是整体资产。
+    const pids = [...new Set(state.entries.map(e => e.pid))];
+    const balAsOfDate = (dateStr) => pids.reduce((s, pid) => {
+      const pe = state.entries.filter(e => e.pid === pid && e.date <= dateStr).sort((a,b) => a.date.localeCompare(b.date));
+      return s + (pe.length ? pe[pe.length-1].bal : 0);
+    }, 0);
+    const monthEndStr   = `${mk}-31`; // 字符串比较足够，超过月底天数也不影响"≤"判断
+    const prevD         = new Date(d.getFullYear(), d.getMonth()-1, 1);
+    const prevMonthEnd  = `${prevD.getFullYear()}-${String(prevD.getMonth()+1).padStart(2,'0')}-31`;
+    const endBal        = balAsOfDate(monthEndStr);
+    const startBal      = balAsOfDate(prevMonthEnd);
+
     const mint     = monthlyInterest(mk);
-    const endBal   = monthEntries.length
-      ? monthEntries[monthEntries.length - 1].bal
-      : totalBal();
-    const startBal = monthEntries.length
-      ? monthEntries[0].bal
-      : endBal;
     const growth   = endBal - startBal;
-    const mySpent  = totalSpentBy('me');
-    const partBal  = partnerTotalBal();
-    const herSpent = totalSpentBy('her');
+    // 开销/进度用「当时」累计到月底为止的数字，而不是现在的最新值——
+    // 不然3个月报告会显示一模一样的开销和进度百分比。
+    const mySpent  = state.expenses.filter(e => {
+      const pb = e.paid_by || 'me';
+      return (pb === 'me' || pb === state.uid) && e.date <= monthEndStr;
+    }).reduce((s,e) => s + e.amt, 0);
+    const herSpent = state.expenses.filter(e => {
+      const pb = e.paid_by || 'me';
+      return (pb === 'her' || (state.partnerUid && pb === state.partnerUid)) && e.date <= monthEndStr;
+    }).reduce((s,e) => s + e.amt, 0);
+    const partBal  = partnerTotalBal(); // 伴侣历史余额无法追溯，暂用目前值
 
     const myProg   = Math.min(100, ((endBal + mySpent) / (state.settings.my_goal   || 50000)  * 100)).toFixed(1);
     const jProg    = Math.min(100, ((endBal + mySpent + partBal + herSpent) / (state.settings.joint_goal || 120000) * 100)).toFixed(1);
@@ -3613,6 +3693,17 @@ const _renderMonthlyReport = () => {
 const bindAnalysisListeners = () => {
   document.getElementById('sim-mygoal')?.addEventListener('input', updateSim);
   document.getElementById('sim-topup')?.addEventListener('input',  updateSim);
+
+  // 「更多详情与记录」折叠区——每日利息/调仓记录/月度报告这类参考性内容，
+  // 默认收起，减少每次打开分析页要滑的距离。
+  document.getElementById('analysis-details-toggle')?.addEventListener('click', () => {
+    const body  = document.getElementById('analysis-details-body');
+    const arrow = document.getElementById('analysis-details-arrow');
+    if (!body) return;
+    const isOpen = body.style.display !== 'none';
+    body.style.display = isOpen ? 'none' : '';
+    if (arrow) arrow.textContent = isOpen ? '▸' : '▾';
+  });
 };
 
 
@@ -3659,14 +3750,15 @@ const _renderPlatManageList = () => {
   el.innerHTML = state.platforms.map((p, idx) => {
     const bal  = getLatestBal(p.id);
     const ear2 = getPlatEAR(p);
-    return `<div class="plat-manage-card" draggable="true" data-plat-idx="${idx}" data-plat-id="${p.id}" style="cursor:grab">
+    const dimStyle = p.archived ? 'opacity:0.55' : '';
+    return `<div class="plat-manage-card" draggable="true" data-plat-idx="${idx}" data-plat-id="${p.id}" style="cursor:grab;${dimStyle}">
       <div style="display:flex;align-items:center;gap:10px">
         <span style="color:var(--muted);font-size:16px;cursor:grab;padding:0 2px" title="拖拽排序">⠿</span>
         <div style="width:36px;height:36px;border-radius:9px;background:${p.bg};color:${p.color};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex-shrink:0">
           ${p.short || shortInitials(p.name)}
         </div>
         <div style="flex:1;min-width:0">
-          <div style="font-size:15px;font-weight:800">${p.name}</div>
+          <div style="font-size:15px;font-weight:800">${p.name}${p.archived ? ' <span style="font-size:11px;color:var(--muted);font-weight:400">(已归档)</span>' : ''}</div>
           <div style="font-size:12px;color:var(--muted);margin-top:4px;display:flex;gap:8px;flex-wrap:wrap">
             <span class="badge ${liqClass[p.liquid] || 'b-gray'}">${p.liquid || '—'}</span>
             <span class="badge ${earClass(ear2)}">${ear2.toFixed(1)}%</span>
@@ -3679,12 +3771,24 @@ const _renderPlatManageList = () => {
         <div style="flex:1;background:var(--bg);border-radius:8px;padding:8px;text-align:center;font-size:12px;color:var(--muted)">
           余额 <strong style="color:var(--text)">${bal > 0 ? fmtRM(bal) : '—'}</strong>
         </div>
+        <button data-archive-plat="${p.id}" title="${p.archived ? '恢复此平台' : '归档此平台（长期0余额可归档，不再出现在每日记录里）'}" style="background:var(--bg);color:var(--muted);border:none;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:700;cursor:pointer">${p.archived ? '↩️ 恢复' : '📦 归档'}</button>
       </div>
     </div>`;
   }).join('');
 
   el.querySelectorAll('[data-edit-plat]').forEach(btn => {
     btn.addEventListener('click', () => openPlatModal(btn.dataset.editPlat));
+  });
+
+  el.querySelectorAll('[data-archive-plat]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const p = state.platforms.find(x => x.id === btn.dataset.archivePlat);
+      if (!p) return;
+      p.archived = !p.archived;
+      try { await fsSavePlatform({ ...p }); } catch {}
+      _renderPlatManageList();
+      document.dispatchEvent(new CustomEvent('wf:refresh'));
+    });
   });
 
   // Batch 3 (#13): drag-to-reorder platforms
@@ -4123,6 +4227,9 @@ const deletePlatformUI = async () => {
 const bindSettingsListeners = () => {
   // Platform modal open/close
   document.getElementById('add-plat-btn')?.addEventListener('click', () => openPlatModal());
+
+  // 入金分配模拟器现在不在底部导航栏了，从设置页这个按钮进去
+  document.getElementById('open-inflow-btn')?.addEventListener('click', () => showScreen('inflow'));
   document.getElementById('close-plat-modal-btn')?.addEventListener('click', closePlatModal);
   document.getElementById('cancel-plat-btn')?.addEventListener('click', closePlatModal);
   document.getElementById('plat-modal')?.addEventListener('click', e => {
@@ -4464,6 +4571,9 @@ const _renderRules = () => {
 
 // ── BIND LISTENERS (call once from main.js) ───────────────────────────────
 const bindInflowListeners = () => {
+  // 入金分配不在底部导航栏了，用返回按钮回主页
+  document.getElementById('inflow-back-btn')?.addEventListener('click', () => showScreen('home'));
+
   // Mode toggle
   document.getElementById('inflow-mode-ctrl')?.querySelectorAll('.seg-btn').forEach(btn => {
     btn.addEventListener('click', () => setInflowMode(btn.dataset.mode));
