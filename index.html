@@ -220,6 +220,30 @@ body {
 .ear-bar-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; flex-wrap: wrap; gap: 4px; }
 .ear-bar-bg  { height: 9px; background: var(--border); border-radius: 20px; overflow: hidden; }
 .ear-bar-fill { height: 100%; border-radius: 20px; transition: width .5s; }
+/* 平台表现卡 */
+.pf-summary { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; padding:2px 0 14px; margin-bottom:6px; border-bottom:1px solid var(--border); }
+.pf-summary .big { font-size:24px; font-weight:900; color:var(--teal); line-height:1.1; letter-spacing:-.01em; }
+.pf-summary .cap { font-size:11px; color:var(--muted); margin-top:3px; }
+.pf-row { padding:13px 0; border-bottom:1px solid var(--border); }
+.pf-row:last-of-type { border-bottom:none; }
+.pf-top { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+.pf-name { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:800; min-width:0; }
+.pf-dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+.pf-role { font-size:10px; font-weight:700; color:var(--muted); background:var(--bg); border:1px solid var(--border); border-radius:20px; padding:1px 7px; }
+.pf-ear { font-size:22px; font-weight:900; letter-spacing:-.02em; line-height:1; white-space:nowrap; }
+.pf-ear small { font-size:12px; font-weight:800; margin-left:1px; }
+.pf-mid { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:5px; font-size:12px; color:var(--muted); }
+.pf-chip { font-size:11px; font-weight:800; padding:2px 8px; border-radius:20px; white-space:nowrap; }
+.pf-chip.good { color:var(--teal); background:var(--teal-light); }
+.pf-chip.warn { color:var(--amber); background:var(--amber-light); }
+.pf-chip.bad  { color:var(--red); background:var(--red-light); }
+.pf-chip.na   { color:var(--muted); background:var(--bg); }
+.pf-track { position:relative; height:8px; background:var(--border); border-radius:20px; margin:10px 0 7px; }
+.pf-fill { height:100%; border-radius:20px; transition:width .5s; }
+.pf-mark { position:absolute; top:-3px; width:2px; height:14px; background:var(--text); opacity:.55; border-radius:2px; }
+.pf-sub { font-size:11px; color:var(--muted); display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.pf-legend { display:flex; align-items:center; gap:6px; font-size:10px; color:var(--muted); margin-top:10px; }
+.pf-legend i { display:inline-block; width:2px; height:11px; background:var(--text); opacity:.55; border-radius:2px; }
 .trend-chip { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 20px; }
 .trend-up   { background: var(--teal-light); color: var(--teal); }
 .trend-down { background: var(--red-light);  color: var(--red);  }
@@ -589,7 +613,7 @@ body {
 
     <!-- 核心洞察：每次打开分析页第一眼就该看到的内容 -->
     <div class="stat-grid" id="stat-grid"></div>
-    <div class="card"><div class="card-label">平台 EAR 趋势</div><div id="ear-trend"></div></div>
+    <div class="card"><div class="card-label">平台表现 · 近30天</div><div id="ear-trend"></div></div>
     <div id="actual-vs-expected-section"></div>
     <div class="card"><div class="card-label">决策建议</div><div id="decision-advice"></div></div>
     <div id="interest-cumulative-section"></div>
@@ -1260,36 +1284,53 @@ const partnerTotalBal = () => {
 const getTodayEntries = () =>
   state.entries.filter(e => e.date === todayStr());
 
+// ── WINDOW STATS (实际利息按天数摊进窗口) ──────────────────────────────────
+// 每笔记录的 autoInt 是「上一笔记录到这一笔」之间累积的利息（隔几天没记，
+// 利息就全部堆在下一笔上）。如果直接把窗口内的 autoInt 加起来，窗口起点之前
+// 那几天的利息也会被算进来，EAR 就会虚高。这里按「重叠天数 / 间隔天数」把
+// 每笔利息摊到它真正覆盖的日子，只算落在窗口内的部分。
+// 窗口以该平台最后一笔记录为终点（不用今天，避免没打开App就消失）。
+const windowStats = (pid, days) => {
+  const es = state.entries.filter(e => e.pid === pid).sort((a,b) => a.date.localeCompare(b.date));
+  if (es.length < 2) return null;
+  const DAY = 86400000;
+  const t = (s) => { const [y,m,d] = s.split('-').map(Number); return Date.UTC(y, m-1, d); };
+  const last  = t(es[es.length-1].date);
+  const start = last - days*DAY;
+  let ti = 0, balDays = 0, covered = 0;
+  for (let i = 1; i < es.length; i++) {
+    const a = t(es[i-1].date), b = t(es[i].date);
+    const gap = Math.round((b - a)/DAY);
+    if (gap <= 0) continue;
+    const ov = Math.round((Math.min(b, last) - Math.max(a, start))/DAY);
+    if (ov <= 0) continue;
+    ti      += (es[i].autoInt || 0) * (ov / gap);
+    balDays += es[i-1].bal * ov;
+    covered += ov;
+  }
+  if (!covered || balDays <= 0) return null;
+  const avgBal = balDays / covered;
+  const p = state.platforms.find(x => x.id === pid);
+  const setEAR = p ? getPlatEAR(p) : 0;
+  return { ti, avgBal, covered, setEAR, expected: avgBal * setEAR/100 * covered/365 };
+};
+
 // ── TRAILING EAR (from actual autoInt) ───────────────────────────────────
+// 用真正的APY复利公式（美国 Truth in Savings Act 规定的标准算法）：
+// APY = [(1 + 利息/平均余额)^(365/天数) − 1] × 100
 const trailingEAR = (pid, days) => {
-  const pidEntries = state.entries.filter(e => e.pid === pid);
-  if (!pidEntries.length) return null;
-  // 锚点改成「该平台最后一次记录的日期」，而不是今天——
-  // 这样即使好几天没打开App记录，之前算好的实际EAR也不会突然消失，
-  // 只要平台本身有历史数据可用就能算。
-  const lastDate = pidEntries.reduce((max, e) => e.date > max ? e.date : max, pidEntries[0].date);
-  const cutoff = new Date(lastDate); cutoff.setDate(cutoff.getDate()-days);
-  const allRel = pidEntries.filter(e => new Date(e.date) >= cutoff && e.date <= lastDate).sort((a,b)=>a.date.localeCompare(b.date));
-  if (allRel.length<2) return null;
-  const ti=allRel.reduce((s,e)=>s+(e.autoInt||0),0);
-  if (ti<=0) return null;
-  const ab=allRel.reduce((s,e)=>s+e.bal,0)/allRel.length;
-  // 固定用查询天数(days)当分母，而非记录跨度 —— 避免漏记天数导致年化率虚高
-  // 用真正的APY复利公式（美国 Truth in Savings Act 规定的标准算法）：
-  // APY = [(1 + 利息/平均余额)^(365/天数) − 1] × 100，而不是简单线性放大
-  if (ab<=0) return null;
-  const periodicReturn = ti/ab;
-  return (Math.pow(1+periodicReturn, 365/days) - 1) * 100;
+  const w = windowStats(pid, days);
+  if (!w || w.ti <= 0) return null;
+  return (Math.pow(1 + w.ti / w.avgBal, 365 / w.covered) - 1) * 100;
 };
 
 // ── TRAILING INTEREST TOTAL ───────────────────────────────────────────────
-const trailingInterest = (days) => {
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - days);
-  return state.entries
-    .filter(e => (e.autoInt || 0) > 0 && new Date(e.date) >= cutoff)
-    .reduce((s, e) => s + (e.autoInt || 0), 0);
-};
+// 各平台按 windowStats 摊算后的窗口内利息加总（不会把窗口前几天的利息算进来）
+const trailingInterest = (days) =>
+  state.platforms.reduce((sum, p) => {
+    const w = windowStats(p.id, days);
+    return sum + (w && w.ti > 0 ? w.ti : 0);
+  }, 0);
 
 // ── MONTHLY INTEREST ──────────────────────────────────────────────────────
 const monthlyInterest = (monthStr) =>
@@ -1837,141 +1878,57 @@ const _renderDailyInterest = () => {
 
 // ── ACTUAL vs EXPECTED (30d) ───────────────────────────────────────────────
 const _renderActualVsExpected = () => {
+  // 已并入「平台表现」卡（_renderEarTrend），这里只负责清空旧区块
   const el = document.getElementById('actual-vs-expected-section');
-  if (!el) return;
-
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - 30);
-  const cutoffStr = cutoff.toISOString().slice(0,10);
-
-  const rows = state.platforms.map(p => {
-    const entries = state.entries
-      .filter(e => e.pid === p.id && e.date >= cutoffStr)
-      .sort((a,b) => a.date.localeCompare(b.date));
-    if (entries.length < 2) return null;
-
-    const actualInt  = entries.reduce((s,e) => s + (e.autoInt||0), 0);
-    const avgBal     = entries.reduce((s,e) => s + e.bal, 0) / entries.length;
-    const days       = Math.max(1, (new Date(entries[entries.length-1].date) - new Date(entries[0].date)) / 86400000);
-    const expectedInt = avgBal * getPlatEAR(p) / 100 / 365 * days;
-    const diff       = actualInt - expectedInt;
-    const pct        = expectedInt > 0 ? (actualInt / expectedInt * 100) : 0;
-
-    return { p, actualInt, expectedInt, diff, pct, avgBal, days };
-  }).filter(Boolean);
-
-  if (!rows.length) {
-    el.innerHTML = `<div class="card"><div class="card-label">实际 vs 预期收益（30天）</div><div class="empty-state">需要至少2天记录才能计算</div></div>`;
-    return;
-  }
-
-  const totalActual   = rows.reduce((s,r) => s + r.actualInt, 0);
-  const totalExpected = rows.reduce((s,r) => s + r.expectedInt, 0);
-  const totalDiff     = totalActual - totalExpected;
-
-  const rowsHtml = rows.map(r => {
-    const pct = Math.min(200, r.pct);
-    const barColor = r.pct >= 95 ? 'var(--teal)' : r.pct >= 80 ? 'var(--amber)' : 'var(--red)';
-    const diffStr  = r.diff >= 0 ? `+${fmtRM(r.diff,2)}` : fmtRM(r.diff,2);
-    return `
-      <div style="margin-bottom:12px">
-        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
-          <span style="font-weight:700">${r.p.name}</span>
-          <span style="color:var(--muted)">实际 <strong style="color:${barColor}">${fmtRM(r.actualInt,2)}</strong> / 预期 ${fmtRM(r.expectedInt,2)}
-            <strong style="color:${r.diff>=0?'var(--teal)':'var(--red)'}"> (${diffStr})</strong>
-          </span>
-        </div>
-        <div style="height:8px;background:var(--border);border-radius:20px;overflow:hidden">
-          <div style="height:100%;width:${pct}%;background:${barColor};border-radius:20px;transition:width .5s;max-width:100%"></div>
-        </div>
-        <div style="font-size:10px;color:var(--muted);margin-top:2px">达成率 ${r.pct.toFixed(0)}% · 均余额 ${fmtRM(r.avgBal,0)} · ${Math.round(r.days)}天</div>
-      </div>`;
-  }).join('');
-
-  el.innerHTML = `
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px">
-        <div class="card-label" style="margin:0">实际 vs 预期收益（30天）</div>
-        <div style="text-align:right;font-size:12px">
-          <span style="color:var(--muted)">总实际 </span><strong style="color:var(--teal)">${fmtRM(totalActual,2)}</strong>
-          <span style="color:var(--muted)"> / 预期 </span><strong>${fmtRM(totalExpected,2)}</strong>
-          <strong style="color:${totalDiff>=0?'var(--teal)':'var(--red)'}"> (${totalDiff>=0?'+':''}${fmtRM(totalDiff,2)})</strong>
-        </div>
-      </div>
-      ${rowsHtml}
-      <div style="font-size:11px;color:var(--muted);padding-top:8px;border-top:1px solid var(--border)">
-        💡 低于100%可能因为：周末无息、有出入金、或平台实际利率低于设定值
-      </div>
-    </div>`;
+  if (el) el.innerHTML = '';
 };
 
-// ── CUMULATIVE INTEREST CHART ─────────────────────────────────────────────
+// ── MONTHLY INTEREST CHART ────────────────────────────────────────────────
 const _renderInterestCumulative = () => {
   const el = document.getElementById('interest-cumulative-section');
   if (!el) return;
 
-  const allEntries = [...state.entries]
-    .filter(e => (e.autoInt||0) > 0)
-    .sort((a,b) => a.date.localeCompare(b.date));
-
+  const allEntries = state.entries.filter(e => (e.autoInt||0) > 0);
   if (!allEntries.length) {
-    el.innerHTML = `<div class="card"><div class="card-label">💰 累计利息收入</div><div class="empty-state">记录余额后自动生成</div></div>`;
+    el.innerHTML = `<div class="card"><div class="card-label">💰 每月利息收入</div><div class="empty-state">记录余额后自动生成</div></div>`;
     return;
   }
 
   const byMonth = {};
-  allEntries.forEach(e => {
-    const mk = e.date.slice(0,7);
-    if (!byMonth[mk]) byMonth[mk] = 0;
-    byMonth[mk] += (e.autoInt||0);
-  });
-  const months   = Object.keys(byMonth).sort();
+  allEntries.forEach(e => { const mk = e.date.slice(0,7); byMonth[mk] = (byMonth[mk]||0) + (e.autoInt||0); });
   const total    = allEntries.reduce((s,e) => s + (e.autoInt||0), 0);
-  const avgMonth = months.length > 0 ? total / months.length : 0;
+  const allMonths = Object.keys(byMonth).sort();
+  const avgMonth = total / allMonths.length;
+  const months   = allMonths.slice(-8);                       // 最多显示最近8个月，避免横向滚动
+  const maxVal   = Math.max(...months.map(m => byMonth[m]), 0.01);
 
-  const maxVal = Math.max(...months.map(m => byMonth[m]), 0.01);
-  const barW   = Math.max(20, Math.min(40, Math.floor(260 / Math.max(months.length,1))));
-  const chartW = Math.max(280, months.length * (barW + 6));
-
+  const W = 300, H = 92, padTop = 18, padBot = 18, gap = 8;
+  const barW = Math.min(34, (W - gap*(months.length-1)) / months.length);
+  const startX = (W - (barW*months.length + gap*(months.length-1))) / 2;
   const bars = months.map((mk, i) => {
     const val = byMonth[mk];
-    const h   = Math.max(4, Math.round(val / maxVal * 70));
-    const x   = i * (barW + 6);
-    const lbl = mk.slice(5);
-    return `<g>
-      <rect x="${x}" y="${70-h}" width="${barW}" height="${h}" rx="4" fill="var(--teal-mid)" opacity="0.85"/>
-      <text x="${x+barW/2}" y="85" text-anchor="middle" font-size="9" fill="var(--muted)">${lbl}</text>
-      ${h > 20 ? `<text x="${x+barW/2}" y="${70-h-3}" text-anchor="middle" font-size="8" fill="var(--teal)">${fmtRM(val,0).replace('RM ','')}</text>` : ''}
-    </g>`;
+    const h   = Math.max(3, Math.round(val / maxVal * H));
+    const x   = startX + i*(barW+gap);
+    const y   = padTop + H - h;
+    const isMax = val === maxVal;
+    return `<rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="5" fill="${isMax ? 'var(--teal)' : 'var(--teal-mid)'}" opacity="${isMax ? 1 : .55}"/>
+      <text x="${x+barW/2}" y="${y-5}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text)">${Math.round(val)}</text>
+      <text x="${x+barW/2}" y="${padTop+H+14}" text-anchor="middle" font-size="10" fill="var(--muted)">${parseInt(mk.slice(5),10)}月</text>`;
   }).join('');
-
-  let running = 0;
-  const cumLine = months.map((mk, i) => {
-    running += byMonth[mk];
-    const x = i * (barW + 6) + barW/2;
-    const y = 70 - Math.round(running / (total||1) * 70);
-    return i === 0 ? `M${x},${y}` : `L${x},${y}`;
-  }).join(' ');
 
   el.innerHTML = `
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px">
-        <div class="card-label" style="margin:0">💰 累计利息收入</div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px">
+        <div>
+          <div class="card-label" style="margin:0 0 4px">💰 每月利息收入</div>
+          <div style="font-size:11px;color:var(--muted)">月均 ${fmtRM(avgMonth,2)}</div>
+        </div>
         <div style="text-align:right">
-          <div style="font-size:18px;font-weight:900;color:var(--teal)">${fmtRM(total,2)}</div>
-          <div style="font-size:10px;color:var(--muted)">月均 ${fmtRM(avgMonth,2)}</div>
+          <div style="font-size:22px;font-weight:900;color:var(--teal);line-height:1.1">${fmtRM(total,2)}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:3px">累计至今</div>
         </div>
       </div>
-      <div style="overflow-x:auto">
-        <svg width="${chartW}" height="95" style="display:block;min-width:100%">
-          ${bars}
-          ${months.length > 1 ? `<path d="${cumLine}" fill="none" stroke="var(--amber)" stroke-width="2" stroke-dasharray="4,2"/>` : ''}
-        </svg>
-      </div>
-      <div style="display:flex;gap:16px;font-size:11px;color:var(--muted);margin-top:4px">
-        <span><span style="display:inline-block;width:10px;height:10px;background:var(--teal-mid);border-radius:2px;margin-right:4px"></span>月利息</span>
-        <span><span style="display:inline-block;width:16px;height:2px;background:var(--amber);border-bottom:2px dashed var(--amber);margin-right:4px;vertical-align:middle"></span>累计趋势</span>
-      </div>
+      <svg width="100%" viewBox="0 0 ${W} ${padTop+H+padBot}" style="display:block">${bars}</svg>
     </div>`;
 };
 
@@ -2087,17 +2044,17 @@ const _renderWeddingForecast = () => {
           ${wDateEta ? `<div style="font-size:10px;color:var(--muted)">婚礼时预计 ${wDateEta.projPct.toFixed(0)}%</div>` : ''}
         </div>
       </div>
-      <svg width="100%" height="${chartH+20}" viewBox="0 0 ${chartW} ${chartH+20}" style="display:block">
+      <svg width="100%" viewBox="0 -16 ${chartW} ${chartH+38}" style="display:block;overflow:visible">
         <line x1="0" y1="${goalY}" x2="${chartW}" y2="${goalY}" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="6,3"/>
-        <text x="${chartW-2}" y="${goalY-3}" text-anchor="end" font-size="9" fill="var(--amber)">目标</text>
+        <text x="${chartW}" y="${goalY-5}" text-anchor="end" font-size="10" font-weight="700" fill="var(--amber)">目标 ${fmtRM(myGoal,0)}</text>
         <path d="${ptPath}" fill="none" stroke="var(--teal-mid)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
         ${wDateEta && wDateEta.mLeft <= points.length ? (() => {
           const wx = Math.round(Math.min(wDateEta.mLeft, points.length-1) / Math.max(points.length-1,1) * chartW);
           return `<line x1="${wx}" y1="0" x2="${wx}" y2="${chartH}" stroke="var(--coral)" stroke-width="1.5" stroke-dasharray="4,2"/>
-                  <text x="${wx+3}" y="12" font-size="8" fill="var(--coral)">婚礼</text>`;
+                  <text x="${wx}" y="-4" text-anchor="${wx > chartW-40 ? 'end' : 'middle'}" font-size="10" font-weight="700" fill="var(--coral)">婚礼</text>`;
         })() : ''}
-        <text x="0" y="${chartH+14}" font-size="9" fill="var(--muted)">现在</text>
-        ${months ? `<text x="${chartW}" y="${chartH+14}" text-anchor="end" font-size="9" fill="var(--teal)">${etaStr}</text>` : ''}
+        <text x="0" y="${chartH+16}" font-size="10" fill="var(--muted)">现在</text>
+        ${months ? `<text x="${chartW}" y="${chartH+16}" text-anchor="end" font-size="10" font-weight="700" fill="var(--teal)">${etaStr}</text>` : ''}
       </svg>
     </div>`;
 };
@@ -2591,7 +2548,7 @@ const _renderYieldAlerts = () => {
     const bal  = getLatestBal(p.id);
     if (bal <= 0) return;
     const setE = getPlatEAR(p);
-    const t7   = trailingEAR(p.id, 7);
+    const t7   = trailingEAR(p.id, 30) ?? trailingEAR(p.id, 7);   // 与分析页同一口径
     const effE = t7 != null ? t7 : setE;
     if (t7 != null && effE < 3.0) {
       html += `<div class="alert alert-red"><span>🚨</span><div><strong>${p.name} 实际${t7.toFixed(2)}%</strong> — 实际收益低于3%，建议转出</div></div>`;
@@ -3438,50 +3395,82 @@ const _renderStatGrid = () => {
     </div>`;
 };
 
-// ── EAR TREND BARS ────────────────────────────────────────────────────────
+// ── 平台表现（EAR 趋势 + 实际 vs 预期 合并成一张卡）─────────────────────
 const _renderEarTrend = () => {
   const el = document.getElementById('ear-trend');
   if (!el) return;
+  // 「实际 vs 预期」已经并进这张卡，旧的独立区块清空
+  const old = document.getElementById('actual-vs-expected-section');
+  if (old) old.innerHTML = '';
 
   if (!state.platforms.length) {
     el.innerHTML = '<div class="empty-state">还没有平台</div>';
     return;
   }
 
-  el.innerHTML = state.platforms.map(p => {
-    const set  = getPlatEAR(p);
-    const t7   = trailingEAR(p.id, 7);
-    const t30  = trailingEAR(p.id, 30);
-    const col  = set >= 3.5 ? 'var(--teal-mid)' : set >= 3.0 ? '#BA7517' : '#A32D2D';
-    const barW = Math.min(set / 6 * 100, 100);
+  const roleLabel = { primary: '主力', backup: '备用', promo: 'Promo' };
+  const active = state.platforms.filter(p => getLatestBal(p.id) > 0);
+  const skipped = state.platforms.length - active.length;
+  if (!active.length) {
+    el.innerHTML = '<div class="empty-state">所有平台余额都是 0</div>';
+    return;
+  }
 
-    // Trend chip
-    let chip = '';
-    if (t7 != null && t30 != null) {
-      const diff = t7 - t30;
-      if (diff > 0.1)       chip = `<span class="trend-chip trend-up">↑ ${diff.toFixed(1)}%</span>`;
-      else if (diff < -0.1) chip = `<span class="trend-chip trend-down">↓ ${Math.abs(diff).toFixed(1)}%</span>`;
-      else                  chip = `<span class="trend-chip trend-flat">→ 持平</span>`;
-    }
+  const rows = active.map(p => {
+    const set = getPlatEAR(p);
+    const t7  = trailingEAR(p.id, 7);
+    const t30 = trailingEAR(p.id, 30);
+    const w30 = windowStats(p.id, 30);
+    return { p, set, t7, t30, w30, bal: getLatestBal(p.id) };
+  });
 
-    // 7-day and 30-day labels
-    const t7Label  = t7  != null ? `<span>7天实际: <strong>${t7.toFixed(2)}%</strong></span>`  : '<span style="color:var(--muted)">7天: 数据不足</span>';
-    const t30Label = t30 != null ? `<span>30天实际: <strong>${t30.toFixed(2)}%</strong></span>` : '<span style="color:var(--muted)">30天: 数据不足</span>';
+  const scale = Math.max(...rows.map(r => Math.max(r.set, r.t30 || 0, r.t7 || 0))) * 1.12 || 6;
+  const totalAct = rows.reduce((s, r) => s + (r.w30 ? Math.max(0, r.w30.ti) : 0), 0);
+  const totalExp = rows.reduce((s, r) => s + (r.w30 ? r.w30.expected : 0), 0);
+  const diff = totalAct - totalExp;
 
-    return `<div class="ear-bar-row">
-      <div class="ear-bar-top">
-        <span style="font-weight:700">${p.name}</span>
-        <span style="color:${col};font-weight:800">${set.toFixed(1)}% ${chip}</span>
+  const summary = `
+    <div class="pf-summary">
+      <div>
+        <div class="big">${fmtRM(totalAct, 2)}</div>
+        <div class="cap">近 30 天实际利息</div>
       </div>
-      <div class="ear-bar-bg">
-        <div class="ear-bar-fill" style="width:${barW}%;background:${col}"></div>
-      </div>
-      <div style="font-size:11px;color:var(--muted);margin-top:3px;display:flex;gap:12px">
-        ${t7Label}
-        ${t30Label}
+      <div style="text-align:right">
+        <div style="font-size:14px;font-weight:800;color:${diff >= 0 ? 'var(--teal)' : 'var(--red)'}">${diff >= 0 ? '+' : '−'}${fmtRM(Math.abs(diff), 2)}</div>
+        <div class="cap">相比按设定利率的预期 ${fmtRM(totalExp, 2)}</div>
       </div>
     </div>`;
+
+  const body = rows.map(({ p, set, t7, t30, w30, bal }) => {
+    const main = t30 != null ? t30 : t7;           // 主数字优先 30 天（更稳），没有再退 7 天
+    let chip, col, fill;
+    if (main == null) {
+      chip = '<span class="pf-chip na">数据不足</span>'; col = 'var(--muted)'; fill = 'var(--border)';
+    } else {
+      const d = main - set;
+      if (d >= -0.15)      { chip = `<span class="pf-chip good">${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)}%</span>`; col = 'var(--teal)';  fill = 'var(--teal-mid)'; }
+      else if (d >= -0.5)  { chip = `<span class="pf-chip warn">−${Math.abs(d).toFixed(2)}%</span>`;                    col = 'var(--amber)'; fill = '#BA7517'; }
+      else                 { chip = `<span class="pf-chip bad">−${Math.abs(d).toFixed(2)}%</span>`;                      col = 'var(--red)';   fill = '#A32D2D'; }
+    }
+    const fillW = main != null ? Math.min(100, main / scale * 100) : 0;
+    const markL = Math.min(100, set / scale * 100);
+    const sub = [
+      t7 != null ? `近7天 <strong style="color:var(--text)">${t7.toFixed(2)}%</strong>` : '近7天 —',
+      w30 ? `30天赚 <strong style="color:var(--text)">${fmtRM(w30.ti, 2)}</strong> / 预期 ${fmtRM(w30.expected, 2)}` : '30天 数据不足',
+    ];
+    return `<div class="pf-row">
+      <div class="pf-top">
+        <div class="pf-name"><span class="pf-dot" style="background:${p.color}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</span>${p.role ? `<span class="pf-role">${roleLabel[p.role] || ''}</span>` : ''}</div>
+        <div class="pf-ear" style="color:${col}">${main != null ? main.toFixed(2) : set.toFixed(2)}<small>%</small></div>
+      </div>
+      <div class="pf-mid"><span>余额 ${fmtRM(bal, 0)} · 设定 ${set.toFixed(2)}%</span>${chip}</div>
+      <div class="pf-track"><div class="pf-fill" style="width:${fillW}%;background:${fill}"></div><div class="pf-mark" style="left:calc(${markL}% - 1px)"></div></div>
+      <div class="pf-sub"><span>${sub[0]}</span><span>${sub[1]}</span></div>
+    </div>`;
   }).join('');
+
+  el.innerHTML = summary + body +
+    `<div class="pf-legend"><i></i>竖线 = 平台设定利率 · 大数字 = 近30天实际年化${skipped ? ` · 已略过 ${skipped} 个无余额平台` : ''}</div>`;
 };
 
 // ── TRAILING STATS (7-day / 30-day actual interest) ───────────────────────
@@ -3512,7 +3501,8 @@ const _renderDecisionAdvice = () => {
   }
   const now = new Date();
   const platInfo = state.platforms.map(p => {
-    const t7     = trailingEAR(p.id, 7);
+    // 跟「平台表现」卡用同一个数字：优先近30天（更稳），没有再退近7天
+    const t7     = trailingEAR(p.id, 30) ?? trailingEAR(p.id, 7);
     const setEAR = getPlatEAR(p);
     const effEAR = t7 != null ? t7 : setEAR;
     const bal    = getLatestBal(p.id);
@@ -3523,7 +3513,9 @@ const _renderDecisionAdvice = () => {
   const withBal = platInfo.filter(x => x.bal > 0).sort((a,b) => b.effEAR - a.effEAR);
   const best  = withBal[0];
   const worst = withBal[withBal.length - 1];
+  // 需要留意的才逐条列出；表现正常的合成一行，避免每个平台都说一遍「维持配置」
   let html = '';
+  const okNames = [];
   platInfo.forEach(({ p, effEAR, bal, promo, tag }) => {
     if (bal <= 0) return;
     if (promo) {
@@ -3531,17 +3523,21 @@ const _renderDecisionAdvice = () => {
       html += _tip('var(--purple)', `⏰ <strong>${p.name} Promo ${promo.rate}%</strong> — 还有 ${dl} 天，到期前7天安排转出`);
       return;
     }
-    if (effEAR >= 3.5)      html += _tip('var(--teal-mid)', `✅ <strong>${p.name} ${tag}</strong> — 收益良好，维持配置`);
-    else if (effEAR >= 3.0) html += _tip('#BA7517', `⚠️ <strong>${p.name} ${tag}</strong> — 收益偏低，留意是否有更好选择`);
-    else                    html += _tip('#A32D2D', `🚨 <strong>${p.name} ${tag}</strong> — 低于3%，建议转出`);
+    // 跟「平台表现」卡的标签同一套标准：看实际比设定值低多少，而不是固定 3.5%
+    const setE = getPlatEAR(p), d = effEAR - setE;
+    if (effEAR < 3.0)       html += _tip('#A32D2D', `🚨 <strong>${p.name} ${tag}</strong> — 低于3%，建议转出`);
+    else if (d < -0.5)      html += _tip('#A32D2D', `🚨 <strong>${p.name} ${tag}</strong> — 比设定 ${setE.toFixed(2)}% 低 ${Math.abs(d).toFixed(2)}%，建议确认平台利率是否调降`);
+    else if (d < -0.15)     html += _tip('#BA7517', `⚠️ <strong>${p.name} ${tag}</strong> — 略低于设定 ${setE.toFixed(2)}%，留意`);
+    else                    okNames.push(p.name);
   });
   if (best && worst && best !== worst) {
     const spread = best.effEAR - worst.effEAR;
     if (spread >= 0.3) html += _tip('var(--teal-mid)', `📊 <strong>${best.p.name}</strong>(${best.tag}) 比 <strong>${worst.p.name}</strong>(${worst.tag}) 高 ${spread.toFixed(2)}%，可考虑调仓`);
   }
-  html += _tip('var(--purple)', '🔄 Promo 平台资金到期前7天安排转出，不要让高息变低息');
-  html += _tip('var(--teal-mid)', '💍 婚礼储备金放最高常规 % p.a. 平台，稳定第一');
-  el.innerHTML = html || '<div class="empty-state">暂无建议</div>';
+  if (okNames.length) html += _tip('var(--teal-mid)', `✅ 表现正常，维持配置：${okNames.join('、')}`);
+  if (!html) html = '<div class="empty-state">暂无建议</div>';
+  html += `<div style="font-size:11px;color:var(--muted);padding-top:10px;line-height:1.6">Promo 资金到期前7天安排转出，不要让高息变低息；婚礼储备金放最高常规 % p.a. 平台，稳定第一。</div>`;
+  el.innerHTML = html;
 };
 
 const _tip = (dotColor, html) =>
