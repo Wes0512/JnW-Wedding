@@ -667,6 +667,13 @@ body {
       </div>
       <div id="history-list" style="max-height:320px;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:8px"></div>
     </div>
+    <div class="card" id="dev-export-card">
+      <div class="card-label">🛠️ 临时数据导出（给开发用）</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">点击按钮，下面会出现一段文字。长按文字 → 全选 → 复制，然后发给开发者即可。</div>
+      <button class="btn btn-ghost" id="dev-export-btn" style="padding:10px;font-size:13px">📋 生成导出数据</button>
+      <textarea id="dev-export-output" readonly style="display:none;width:100%;box-sizing:border-box;margin-top:10px;height:260px;font-size:11px;font-family:monospace;padding:8px;border-radius:8px;border:1.5px solid var(--border);background:var(--bg);color:var(--text)"></textarea>
+      <div id="dev-export-hint" style="display:none;font-size:11px;color:var(--muted);margin-top:6px">👆 长按上面的文字框 → 全选 → 复制</div>
+    </div>
   </div>
 
 </div><!-- end #app -->
@@ -921,9 +928,6 @@ const state = {
 
   rebalances: [],
 };
-
-// Debug helper: expose state to window so it can be inspected in DevTools Console
-window._debugState = state;
 
 // Active Firestore unsubscribe functions
 let _unsubs = [];
@@ -1507,6 +1511,37 @@ const exportCSV = () => {
   URL.revokeObjectURL(url);
 };
 
+// ── TEMP: DEV DATA EXPORT (no DevTools needed, for phone-only debugging) ──
+// Dumps the full live state as JSON text into a textarea on the page so it
+// can be long-pressed → select all → copied, without Console access.
+// Safe to delete this block (and the matching HTML card + listener) once
+// no longer needed.
+const _devExportDump = () => {
+  const dump = {
+    exportedAt:  new Date().toISOString(),
+    uid:         state.uid,
+    coupleId:    state.coupleId,
+    partnerUid:  state.partnerUid,
+    platforms:   state.platforms,
+    entries:     state.entries,
+    promos:      state.promos,
+    customCats:  state.customCats,
+    settings:    state.settings,
+    budgetItems: state.budgetItems,
+    expenses:    state.expenses,
+    rebalances:  state.rebalances,
+  };
+  const out  = document.getElementById('dev-export-output');
+  const hint = document.getElementById('dev-export-hint');
+  if (!out) return;
+  out.value = JSON.stringify(dump, null, 2);
+  out.style.display  = 'block';
+  if (hint) hint.style.display = 'block';
+  out.focus();
+  out.setSelectionRange(0, out.value.length);
+  showToast('✓ 已生成，长按文字框全选复制');
+};
+
 // ── ALLOCATION SIMULATOR ─────────────────────────────────────────────────
 let _simAmounts = {};
 
@@ -2016,17 +2051,25 @@ const _renderSavingsHistory = () => {
     const mEntries = state.entries.filter(e => e.date.startsWith(mk));
     if (!mEntries.length && m > 0) continue;
 
-    // 本月储蓄 = 这个月所有「入金」动作加总（不看出金，也不看净值变化）
-    // 出金是花钱/开销，不代表你没有存到钱，所以不该抵销入金金额
-    const saved = mEntries
-      .filter(e => e.flowDir === 'in' && (e.flow || 0) > 0)
-      .reduce((s, e) => s + (e.flow || 0), 0);
+    const pids     = [...new Set(state.entries.map(e => e.pid))];
+    const endBal   = pids.reduce((s, pid) => {
+      const pe = mEntries.filter(e => e.pid === pid).sort((a,b) => a.date.localeCompare(b.date));
+      return s + (pe.length ? pe[pe.length-1].bal : 0);
+    }, 0);
+    const prevD    = new Date(d.getFullYear(), d.getMonth()-1, 1);
+    const prevMk   = `${prevD.getFullYear()}-${String(prevD.getMonth()+1).padStart(2,'0')}`;
+    const prevEntries = state.entries.filter(e => e.date.startsWith(prevMk));
+    const startBal = pids.reduce((s, pid) => {
+      const pe = prevEntries.filter(e => e.pid === pid).sort((a,b) => a.date.localeCompare(b.date));
+      return s + (pe.length ? pe[pe.length-1].bal : 0);
+    }, 0);
 
+    const saved  = Math.max(0, endBal - startBal);
     const pct    = topup > 0 ? Math.min(100, saved / topup * 100) : 0;
     const met    = saved >= topup * 0.9;
     const mint   = monthlyInterest(mk);
 
-    months.push({ mk, lbl, saved, pct, met, mint });
+    months.push({ mk, lbl, saved, pct, met, mint, endBal });
   }
 
   if (!months.length) {
@@ -4112,6 +4155,9 @@ const bindSettingsListeners = () => {
 
   // Export CSV
   document.getElementById('export-csv-btn')?.addEventListener('click', exportCSV);
+
+  // Temp dev data export (phone-friendly, no DevTools needed)
+  document.getElementById('dev-export-btn')?.addEventListener('click', _devExportDump);
 
   // Promos
   document.getElementById('add-promo-btn')?.addEventListener('click', addPromo);
